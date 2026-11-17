@@ -27,8 +27,10 @@ FIELD_TYPES = {
 # Types relationnels qui prennent un comodèle en paramètre.
 RELATIONAL_TYPES = ("many2one", "many2many")
 
-# Versions d'Odoo ciblées par --odoo-version ; la dernière est la valeur par défaut.
-ODOO_VERSIONS = ("17.0", "18.0", "19.0")
+# Versions d'Odoo ciblées par --odoo-version.
+ODOO_VERSIONS = ("17.0", "18.0", "19.0", "20.0")
+# Valeur par défaut gardée à 19.0 : passer à 20.0 changerait le résultat des commandes existantes.
+DEFAULT_ODOO_VERSION = "19.0"
 
 MODULE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 MODEL_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
@@ -44,7 +46,7 @@ FILES = {
     "models/__init__.py.j2": "models/__init__.py",
     "models/model.py.j2": "models/{model_file}.py",
     "views/views.xml.j2": "views/{model_file}_views.xml",
-    "security/ir.model.access.csv.j2": "security/ir.model.access.csv",
+    "security/access.csv.j2": "security/{access_file}",
     "tests/__init__.py.j2": "tests/__init__.py",
     "tests/test_model.py.j2": "tests/test_{model_file}.py",
 }
@@ -108,11 +110,16 @@ class ModuleSpec:
     author: str
     model: str
     fields: list = field(default_factory=list)
-    odoo_version: str = ODOO_VERSIONS[-1]
+    odoo_version: str = DEFAULT_ODOO_VERSION
 
     @property
     def odoo_major(self):
         return int(self.odoo_version.split(".")[0])
+
+    @property
+    def access_file(self):
+        # Odoo 20 fusionne ir.model.access et ir.rule dans ir.access (colonne operation = "crud").
+        return "ir.access.csv" if self.odoo_major >= 20 else "ir.model.access.csv"
 
     @property
     def list_tag(self):
@@ -283,7 +290,7 @@ def generate(spec, output_dir="."):
         raise GeneratorError(f"{target} already exists.")
     env = _environment()
     for template_name, output in FILES.items():
-        path = target / output.format(model_file=spec.model_file)
+        path = target / output.format(model_file=spec.model_file, access_file=spec.access_file)
         path.parent.mkdir(parents=True, exist_ok=True)
         content = env.get_template(template_name).render(spec=spec)
         path.write_text(content, encoding="utf-8", newline="\n")

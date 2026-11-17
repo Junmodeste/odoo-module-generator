@@ -10,6 +10,7 @@ import sys
 
 from . import __version__
 from .generator import (
+    DEFAULT_ODOO_VERSION,
     FIELD_TYPES,
     ODOO_VERSIONS,
     GeneratorError,
@@ -46,7 +47,7 @@ def build_spec(args, interactive):
         "title": args.title or name.replace("_", " ").title(),
         "author": args.author or "Your Name",
         "model": args.model or name.replace("_", "."),
-        "odoo_version": args.odoo_version or ODOO_VERSIONS[-1],
+        "odoo_version": args.odoo_version or DEFAULT_ODOO_VERSION,
     }
     fields = [parse_field(f) for f in args.field]
     if interactive:
@@ -78,7 +79,7 @@ def make_parser():
     new.add_argument("--model", help="model name, e.g. library.book")
     # --version est déjà pris par la version de l'outil, d'où --odoo-version.
     new.add_argument("--odoo-version", choices=ODOO_VERSIONS,
-                     help=f"target Odoo version (default: {ODOO_VERSIONS[-1]})")
+                     help=f"target Odoo version (default: {DEFAULT_ODOO_VERSION})")
     new.add_argument("--field", action="append", default=[], metavar="NAME:TYPE",
                      help=f"extra field (repeatable); types: {', '.join(FIELD_TYPES)}")
     new.add_argument("-o", "--output", default=".", help="parent directory (default: current)")

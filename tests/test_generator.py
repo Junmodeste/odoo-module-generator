@@ -75,7 +75,22 @@ def test_access_csv(tmp_path, spec):
     }]
 
 
-@pytest.mark.parametrize("version, tag", [("17.0", "tree"), ("18.0", "list"), ("19.0", "list")])
+def test_access_csv_odoo_20(tmp_path, spec):
+    # Odoo 20 remplace ir.model.access par ir.access : autre fichier, colonne operation.
+    spec.odoo_version = "20.0"
+    path = generate(spec, tmp_path)
+    assert not (path / "security/ir.model.access.csv").exists()
+    with open(path / "security/ir.access.csv", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert rows == [{
+        "id": "access_library_book_user", "name": "library.book user", "model_id:id": "model_library_book",
+        "group_id:id": "base.group_user", "operation": "crud", "domain": "",
+    }]
+    manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+    assert "security/ir.access.csv" in manifest["data"]
+
+
+@pytest.mark.parametrize("version, tag", [("17.0", "tree"), ("18.0", "list"), ("19.0", "list"), ("20.0", "list")])
 def test_views_and_manifest_follow_odoo_version(tmp_path, spec, version, tag):
     spec.odoo_version = version
     path = generate(spec, tmp_path)
