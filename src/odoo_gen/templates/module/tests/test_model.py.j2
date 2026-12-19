@@ -46,3 +46,15 @@ class Test{{ spec.model_class }}(TransactionCase):
         self.env.invalidate_all()
         self.assertNotIn(record, self.env["{{ spec.model }}"].with_user(user).search([]))
 {%- endif %}
+{%- if spec.archive %}
+
+    def test_archive(self):
+        model = self.env["{{ spec.model }}"]
+        record = model.create({"name": "Test"})
+        record.action_archive()
+        self.assertFalse(record.active)
+        self.assertNotIn(record, model.search([("name", "=", "Test")]))
+        self.assertIn(record, model.with_context(active_test=False).search([("name", "=", "Test")]))
+        record.action_unarchive()
+        self.assertIn(record, model.search([("name", "=", "Test")]))
+{%- endif %}

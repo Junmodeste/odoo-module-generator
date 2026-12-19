@@ -22,6 +22,10 @@
         <field name="arch" type="xml">
             <form>
                 <sheet>
+{%- if spec.archive %}
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+{%- endif %}
                     <group>
                         <field name="name"/>
 {%- for field in spec.fields %}
@@ -54,6 +58,9 @@
 {%- for field in spec.fields if field.type in ("char", "text", "many2one", "many2many", "selection") %}
                 <field name="{{ field.name }}"/>
 {%- endfor %}
+{%- if spec.archive %}
+                <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
+{%- endif %}
             </search>
         </field>
     </record>

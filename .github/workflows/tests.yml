@@ -46,7 +46,7 @@ jobs:
       - run: >-
           odoo-gen new library_options --no-input -o addons --model library.loan
           --field due_on:date --field partner_id:many2one:res.partner --field note:text
-          --field state:selection:draft,done --chatter --company
+          --field state:selection:draft,done --chatter --company --archive
           --odoo-version ${{ matrix.odoo-version }}.0
       - name: Install and test on odoo:${{ matrix.odoo-version }} + postgres:16
         run: |

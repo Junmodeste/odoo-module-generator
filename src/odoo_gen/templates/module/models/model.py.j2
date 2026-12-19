@@ -13,6 +13,9 @@ class {{ spec.model_class }}(models.Model):
 {%- set tracking = ", tracking=True" if spec.chatter else "" %}
 
     name = fields.Char(required=True{{ tracking }})
+{%- if spec.archive %}
+    active = fields.Boolean(default=True)
+{%- endif %}
 {%- if spec.company %}
     company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
 {%- endif %}

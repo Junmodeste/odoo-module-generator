@@ -388,6 +388,43 @@ def test_cli_company(tmp_path):
     assert (tmp_path / "library_demo/security/library_demo_security.xml").exists()
 
 
+@pytest.mark.parametrize("version", ["17.0", "18.0", "19.0", "20.0"])
+def test_archive(tmp_path, spec, version):
+    spec.odoo_version, spec.archive = version, True
+    path = generate(spec, tmp_path)
+    model_src = (path / "models/library_book.py").read_text(encoding="utf-8")
+    assert "active = fields.Boolean(default=True)" in model_src
+    root = ET.parse(path / "views/library_book_views.xml").getroot()
+    sheet = root.find(".//form/sheet")
+    ribbon = sheet.find("widget[@name='web_ribbon']")
+    assert ribbon.get("invisible") == "active" and ribbon.get("bg_color") == "text-bg-danger"
+    # Un champ cité dans invisible doit être présent dans la vue (sinon ParseError en 17).
+    assert sheet.find("field[@name='active']").get("invisible") == "1"
+    archived = root.find(".//search/filter[@name='inactive']")
+    assert archived.get("domain") == "[('active', '=', False)]"
+    test_src = (path / "tests/test_library_book.py").read_text(encoding="utf-8")
+    compile(test_src, "test.py", "exec")
+    assert "def test_archive(self):" in test_src
+
+
+def test_no_archive_by_default(tmp_path, spec):
+    path = generate(spec, tmp_path)
+    assert "active" not in (path / "models/library_book.py").read_text(encoding="utf-8")
+    assert "web_ribbon" not in (path / "views/library_book_views.xml").read_text(encoding="utf-8")
+
+
+def test_archive_field_conflict(tmp_path, spec):
+    spec.archive = True
+    spec.fields.append(parse_field("active:boolean"))
+    with pytest.raises(GeneratorError, match="--archive"):
+        generate(spec, tmp_path)
+
+
+def test_cli_archive(tmp_path):
+    assert cli.main(["new", "library_demo", "--no-input", "-o", str(tmp_path), "--archive"]) == 0
+    assert "active = fields.Boolean" in (tmp_path / "library_demo/models/library_demo.py").read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("text, label", [
     ("tag_ids:many2many:res.partner.category", "Tags"),
     ("child_ids:one2many:library.book:parent_id", "Children"),
