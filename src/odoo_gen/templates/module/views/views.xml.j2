@@ -69,9 +69,25 @@
 {%- for field in spec.fields if field.type in ("char", "text", "many2one", "many2many", "selection") %}
                 <field name="{{ field.name }}"/>
 {%- endfor %}
+{%- for field in spec.fields if field.type == "boolean" %}
+{%- if loop.first %}
+                <separator/>
+{%- endif %}
+                <filter string="{{ field.label | e }}" name="filter_{{ field.name }}" domain="[('{{ field.name }}', '=', True)]"/>
+{%- endfor %}
 {%- if spec.archive %}
+                <separator/>
                 <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
 {%- endif %}
+{%- for field in spec.fields if field.type in ("many2one", "selection") %}
+{%- if loop.first %}
+                <group>
+{%- endif %}
+                    <filter string="{{ field.label | e }}" name="groupby_{{ field.name }}" context="{'group_by': '{{ field.name }}'}"/>
+{%- if loop.last %}
+                </group>
+{%- endif %}
+{%- endfor %}
             </search>
         </field>
     </record>

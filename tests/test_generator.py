@@ -473,6 +473,25 @@ def test_cli_sequence(tmp_path):
     assert (tmp_path / "library_demo/data/library_demo_sequence.xml").exists()
 
 
+def test_search_filters_and_group_by(tmp_path, spec):
+    spec.fields = [
+        parse_field("available:boolean"), parse_field("partner_id:many2one:res.partner"),
+        parse_field("state:selection:draft,done"), parse_field("pages:integer"),
+    ]
+    search = ET.parse(generate(spec, tmp_path) / "views/library_book_views.xml").getroot().find(".//search")
+    flt = search.find("filter[@name='filter_available']")
+    assert flt.get("string") == "Available" and flt.get("domain") == "[('available', '=', True)]"
+    group_by = {f.get("name"): f.get("context") for f in search.find("group").iter("filter")}
+    assert group_by == {
+        "groupby_partner_id": "{'group_by': 'partner_id'}", "groupby_state": "{'group_by': 'state'}",
+    }
+
+
+def test_no_search_filters_without_matching_fields(tmp_path, spec):
+    search = ET.parse(generate(spec, tmp_path) / "views/library_book_views.xml").getroot().find(".//search")
+    assert search.find("filter") is None and search.find("group") is None and search.find("separator") is None
+
+
 @pytest.mark.parametrize("text, label", [
     ("tag_ids:many2many:res.partner.category", "Tags"),
     ("child_ids:one2many:library.book:parent_id", "Children"),
