@@ -279,7 +279,8 @@ def test_cli_error_exit_code(tmp_path, capsys):
 
 
 def test_cli_interactive(tmp_path, monkeypatch):
-    answers = iter(["Ma Bibliothèque", "Koffi", "library.book", "17.0", "pages:integer", "oops", "price:float", ""])
+    answers = iter(["Ma Bibliothèque", "Koffi", "library.book", "17.0", "pages:integer", "oops", "price:float", "",
+                    "", "", "", ""])
     monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     assert cli.main(["new", "library_demo", "-o", str(tmp_path)]) == 0
@@ -490,6 +491,24 @@ def test_search_filters_and_group_by(tmp_path, spec):
 def test_no_search_filters_without_matching_fields(tmp_path, spec):
     search = ET.parse(generate(spec, tmp_path) / "views/library_book_views.xml").getroot().find(".//search")
     assert search.find("filter") is None and search.find("group") is None and search.find("separator") is None
+
+
+def test_cli_interactive_options(tmp_path, monkeypatch):
+    # --chatter passé en argument n'est pas redemandé ; « maybe » est redemandé.
+    answers = iter(["Lib", "Me", "library.book", "19.0", "", "y", "maybe", "n", "yes"])
+    prompts = []
+
+    def fake_input(prompt=""):
+        prompts.append(prompt)
+        return next(answers)
+
+    monkeypatch.setattr("builtins.input", fake_input)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    assert cli.main(["new", "library_demo", "-o", str(tmp_path), "--chatter"]) == 0
+    assert not any("chatter" in p for p in prompts)
+    model = (tmp_path / "library_demo/models/library_book.py").read_text(encoding="utf-8")
+    assert "mail.thread" in model and "company_id" in model and "active =" not in model and "reference =" in model
+    assert next(answers, None) is None
 
 
 @pytest.mark.parametrize("text, label", [

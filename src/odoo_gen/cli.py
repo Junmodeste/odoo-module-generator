@@ -4,6 +4,7 @@
     odoo-gen new library_demo --no-input \\
         --title "Library" --author "Me" --model library.book \\
         --field pages:integer --field price:float --odoo-version 17.0
+    odoo-gen new library_demo --no-input --chatter --company --archive --sequence
 """
 import argparse
 import sys
@@ -23,6 +24,25 @@ from .generator import (
 def _ask(prompt, default):
     answer = input(f"{prompt} [{default}]: ").strip()
     return answer or default
+
+
+def _ask_yes_no(prompt):
+    while True:
+        answer = input(f"{prompt} [y/N]: ").strip().lower()
+        if answer in ("", "n", "no"):
+            return False
+        if answer in ("y", "yes"):
+            return True
+        print("  answer y or n")
+
+
+# Options facultatives : (attribut d'argparse, question posée en mode interactif).
+OPTIONS = (
+    ("chatter", "Add the chatter (messages, followers, activities)?"),
+    ("company", "Add multi-company support (company_id + record rule)?"),
+    ("archive", "Add archiving (active field)?"),
+    ("sequence", "Add an automatic reference (ir.sequence)?"),
+)
 
 
 def _ask_fields():
@@ -62,11 +82,16 @@ def build_spec(args, interactive):
             defaults["odoo_version"] = _ask("Odoo version", defaults["odoo_version"])
         if not args.field:
             fields = _ask_fields()
+    options = {option: getattr(args, option) for option, _question in OPTIONS}
+    if interactive:
+        # Une option déjà passée en argument n'est pas redemandée.
+        for option, question in OPTIONS:
+            if not options[option]:
+                options[option] = _ask_yes_no(question)
     if "." not in defaults["model"]:
         defaults["model"] = f"{name}.{defaults['model']}"
     return ModuleSpec(name, defaults["title"], defaults["author"], defaults["model"], fields,
-                      defaults["odoo_version"], chatter=args.chatter, company=args.company,
-                      archive=args.archive, sequence=args.sequence)
+                      defaults["odoo_version"], **options)
 
 
 def make_parser():
