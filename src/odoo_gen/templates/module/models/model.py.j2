@@ -4,8 +4,12 @@ from odoo import fields, models
 class {{ spec.model_class }}(models.Model):
     _name = "{{ spec.model }}"
     _description = {{ spec.model_description | pyrepr }}
+{%- if spec.chatter %}
+    _inherit = ["mail.thread", "mail.activity.mixin"]
+{%- endif %}
+{%- set tracking = ", tracking=True" if spec.chatter else "" %}
 
-    name = fields.Char(required=True)
+    name = fields.Char(required=True{{ tracking }})
 {%- for field in spec.fields %}
 {%- if spec.is_self_relation(field) %}
 {%- set column1, column2 = spec.relation_columns(field) %}
@@ -21,13 +25,13 @@ class {{ spec.model_class }}(models.Model):
 {%- elif field.type == "one2many" %}
     {{ field.name }} = fields.One2many("{{ field.comodel }}", "{{ field.inverse }}", string={{ field.label | pyrepr }})
 {%- elif field.type in ("many2one", "many2many") %}
-    {{ field.name }} = fields.{{ field.odoo_class }}("{{ field.comodel }}", string={{ field.label | pyrepr }})
+    {{ field.name }} = fields.{{ field.odoo_class }}("{{ field.comodel }}", string={{ field.label | pyrepr }}{{ tracking if field.trackable else "" }})
 {%- elif field.type == "selection" %}
     {{ field.name }} = fields.Selection(
         [{% for key, label in field.selection_items %}("{{ key }}", {{ label | pyrepr }}){% if not loop.last %}, {% endif %}{% endfor %}],
-        string={{ field.label | pyrepr }},
+        string={{ field.label | pyrepr }}{{ tracking }},
     )
 {%- else %}
-    {{ field.name }} = fields.{{ field.odoo_class }}(string={{ field.label | pyrepr }})
+    {{ field.name }} = fields.{{ field.odoo_class }}(string={{ field.label | pyrepr }}{{ tracking if field.trackable else "" }})
 {%- endif %}
 {%- endfor %}

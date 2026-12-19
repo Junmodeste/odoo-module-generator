@@ -290,6 +290,46 @@ def test_cli_interactive(tmp_path, monkeypatch):
     assert "pages = fields.Integer(" in model and "price = fields.Float(" in model
 
 
+def test_no_chatter_by_default(tmp_path, spec):
+    path = generate(spec, tmp_path)
+    manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+    assert manifest["depends"] == ["base"]
+    assert "_inherit" not in (path / "models/library_book.py").read_text(encoding="utf-8")
+    assert "chatter" not in (path / "views/library_book_views.xml").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("version", ["17.0", "18.0", "19.0", "20.0"])
+def test_chatter(tmp_path, spec, version):
+    spec.odoo_version, spec.chatter = version, True
+    path = generate(spec, tmp_path)
+    manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+    assert manifest["depends"] == ["mail"]
+    model_src = (path / "models/library_book.py").read_text(encoding="utf-8")
+    compile(model_src, "model.py", "exec")
+    assert '_inherit = ["mail.thread", "mail.activity.mixin"]' in model_src
+    assert "name = fields.Char(required=True, tracking=True)" in model_src
+    assert 'pages = fields.Integer(string="Pages", tracking=True)' in model_src
+    assert 'summary = fields.Text(string="Summary")' in model_src  # texte long non suivi
+    form = ET.parse(path / "views/library_book_views.xml").getroot().find(".//form")
+    # <chatter/> à partir de 18 ; en 17, div.oe_chatter avec les trois champs du chatter.
+    if version == "17.0":
+        assert form.find("chatter") is None
+        div = form.find("div[@class='oe_chatter']")
+        assert [f.get("name") for f in div.iter("field")] == ["message_follower_ids", "activity_ids", "message_ids"]
+    else:
+        assert form.find("chatter") is not None and form.find("div") is None
+    assert form[-1].tag in ("chatter", "div")  # après la feuille, pas dedans
+    test_src = (path / "tests/test_library_book.py").read_text(encoding="utf-8")
+    compile(test_src, "test.py", "exec")
+    assert "def test_chatter(self):" in test_src and "def test_name_tracking(self):" in test_src
+
+
+def test_cli_chatter(tmp_path):
+    assert cli.main(["new", "library_demo", "--no-input", "-o", str(tmp_path), "--chatter"]) == 0
+    manifest = ast.literal_eval((tmp_path / "library_demo/__manifest__.py").read_text(encoding="utf-8"))
+    assert manifest["depends"] == ["mail"]
+
+
 @pytest.mark.parametrize("text, label", [
     ("tag_ids:many2many:res.partner.category", "Tags"),
     ("child_ids:one2many:library.book:parent_id", "Children"),

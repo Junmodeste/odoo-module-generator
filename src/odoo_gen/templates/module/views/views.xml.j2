@@ -26,6 +26,15 @@
 {%- endfor %}
                     </group>
                 </sheet>
+{%- if spec.chatter and spec.odoo_major >= 18 %}
+                <chatter/>
+{%- elif spec.chatter %}
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+{%- endif %}
             </form>
         </field>
     </record>

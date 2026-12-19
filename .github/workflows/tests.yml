@@ -43,6 +43,11 @@ jobs:
           --field parent_id:many2one:library.book --field child_ids:one2many:library.book:parent_id
           --field state:selection:draft,in_progress,done
           --odoo-version ${{ matrix.odoo-version }}.0
+      - run: >-
+          odoo-gen new library_options --no-input -o addons --model library.loan
+          --field due_on:date --field partner_id:many2one:res.partner --field note:text
+          --field state:selection:draft,done --chatter
+          --odoo-version ${{ matrix.odoo-version }}.0
       - name: Install and test on odoo:${{ matrix.odoo-version }} + postgres:16
         run: |
           docker network create odoo
@@ -52,5 +57,5 @@ jobs:
           # The image entrypoint reads the database settings from HOST/USER/PASSWORD.
           docker run --rm --network odoo -e HOST=db -e USER=odoo -e PASSWORD=odoo \
             -v "$PWD/addons:/mnt/extra-addons:ro" odoo:${{ matrix.odoo-version }} \
-            odoo -d test -i library_demo --test-enable --test-tags=/library_demo --stop-after-init 2>&1 | tee odoo.log
+            odoo -d test -i library_demo,library_options --test-enable --test-tags=/library_demo,/library_options --stop-after-init 2>&1 | tee odoo.log
           grep -E "0 failed, 0 error\(s\) of [1-9][0-9]* tests" odoo.log

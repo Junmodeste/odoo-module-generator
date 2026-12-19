@@ -5,7 +5,7 @@
     "category": "Uncategorized",
     "license": "LGPL-3",
     "author": {{ spec.author | pyrepr }},
-    "depends": ["base"],
+    "depends": {{ spec.depends | pyrepr }},
     "data": [
         "security/{{ spec.access_file }}",
         "views/{{ spec.model_file }}_views.xml",

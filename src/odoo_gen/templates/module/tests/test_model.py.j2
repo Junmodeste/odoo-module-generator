@@ -8,3 +8,25 @@ class Test{{ spec.model_class }}(TransactionCase):
         record = self.env["{{ spec.model }}"].create({"name": "Test"})
         self.assertEqual(record.name, "Test")
         self.assertIn(record, self.env["{{ spec.model }}"].search([("name", "=", "Test")]))
+{%- if spec.chatter %}
+
+    def test_chatter(self):
+        record = self.env["{{ spec.model }}"].create({"name": "Test"})
+        message = record.message_post(body="Hello")
+        self.assertIn(message, record.message_ids)
+        self.assertIn("activity_ids", record._fields)
+        arch = record.get_views([(False, "form")])["views"]["form"]["arch"]
+        self.assertIn("chatter", arch)
+
+    def test_name_tracking(self):
+        record = self.env["{{ spec.model }}"].create({"name": "Draft"})
+        # Le suivi s'écrit au commit : on lance les crochets precommit comme le ferait la transaction.
+        self.env.flush_all()
+        self.env.cr.precommit.run()
+        count = len(record.message_ids)
+        record.name = "Final"
+        self.env.flush_all()
+        self.env.cr.precommit.run()
+        record.invalidate_recordset(["message_ids"])
+        self.assertEqual(len(record.message_ids), count + 1)
+{%- endif %}

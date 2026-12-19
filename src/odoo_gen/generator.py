@@ -85,6 +85,11 @@ class Field:
     inverse: str = ""  # many2one inverse d'un one2many
 
     @property
+    def trackable(self):
+        # Champs suivis dans le chatter : ni texte long ni x2many (valeurs illisibles dans un message).
+        return self.type not in ("text", "html", "many2many", "one2many")
+
+    @property
     def odoo_class(self):
         return FIELD_TYPES[self.type]
 
@@ -111,6 +116,11 @@ class ModuleSpec:
     model: str
     fields: list = field(default_factory=list)
     odoo_version: str = DEFAULT_ODOO_VERSION
+    chatter: bool = False  # mail.thread + mail.activity.mixin, chatter sous le formulaire
+
+    @property
+    def depends(self):
+        return ["mail"] if self.chatter else ["base"]
 
     @property
     def odoo_major(self):
