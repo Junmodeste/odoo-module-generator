@@ -7,8 +7,9 @@
     "author": {{ spec.author | pyrepr }},
     "depends": {{ spec.depends | pyrepr }},
     "data": [
-        "security/{{ spec.access_file }}",
-        "views/{{ spec.model_file }}_views.xml",
+{%- for data_file in spec.data_files %}
+        "{{ data_file }}",
+{%- endfor %}
     ],
     "installable": True,
     "application": True,

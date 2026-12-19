@@ -1,6 +1,9 @@
 {% if spec.odoo_major >= 20 -%}
 id,name,model_id:id,group_id:id,operation,domain
 access_{{ spec.model_file }}_user,{{ spec.model }} user,model_{{ spec.model_file }},base.group_user,crud,
+{% if spec.company -%}
+rule_{{ spec.model_file }}_company,{{ spec.model }} multi-company,model_{{ spec.model_file }},,crud,"[('company_id', 'in', company_ids)]"
+{% endif -%}
 {% else -%}
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_{{ spec.model_file }}_user,{{ spec.model }} user,model_{{ spec.model_file }},base.group_user,1,1,1,1

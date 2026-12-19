@@ -330,6 +330,64 @@ def test_cli_chatter(tmp_path):
     assert manifest["depends"] == ["mail"]
 
 
+@pytest.mark.parametrize("version", ["17.0", "18.0", "19.0"])
+def test_company_rule_xml(tmp_path, spec, version):
+    spec.odoo_version, spec.company = version, True
+    path = generate(spec, tmp_path)
+    manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+    assert manifest["data"] == [
+        "security/ir.model.access.csv", "security/library_book_security.xml", "views/library_book_views.xml",
+    ]
+    rule = ET.parse(path / "security/library_book_security.xml").getroot().find("record")
+    assert rule.get("model") == "ir.rule"
+    assert rule.find("field[@name='model_id']").get("ref") == "model_library_book"
+    assert rule.find("field[@name='domain_force']").text == "[('company_id', 'in', company_ids)]"
+    model_src = (path / "models/library_book.py").read_text(encoding="utf-8")
+    compile(model_src, "model.py", "exec")
+    assert "_check_company_auto = True" in model_src
+    assert 'company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)' in model_src
+    root = ET.parse(path / "views/library_book_views.xml").getroot()
+    for view in ("list" if version != "17.0" else "tree", "form"):
+        field = root.find(f".//{view}//field[@name='company_id']")
+        assert field.get("groups") == "base.group_multi_company"
+    test_src = (path / "tests/test_library_book.py").read_text(encoding="utf-8")
+    compile(test_src, "test.py", "exec")
+    assert "def test_company_rule(self):" in test_src
+
+
+def test_company_rule_odoo_20(tmp_path, spec):
+    # En 20, la règle est une ligne sans groupe de ir.access.csv (pas de fichier ir.rule).
+    spec.odoo_version, spec.company = "20.0", True
+    path = generate(spec, tmp_path)
+    assert not (path / "security/library_book_security.xml").exists()
+    with open(path / "security/ir.access.csv", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert rows[1] == {
+        "id": "rule_library_book_company", "name": "library.book multi-company", "model_id:id": "model_library_book",
+        "group_id:id": "", "operation": "crud", "domain": "[('company_id', 'in', company_ids)]",
+    }
+    manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+    assert manifest["data"] == ["security/ir.access.csv", "views/library_book_views.xml"]
+
+
+def test_company_field_conflict(tmp_path, spec):
+    spec.company = True
+    spec.fields.append(parse_field("company_id:many2one:res.company"))
+    with pytest.raises(GeneratorError, match="--company"):
+        generate(spec, tmp_path)
+
+
+def test_no_company_by_default(tmp_path, spec):
+    path = generate(spec, tmp_path)
+    assert "company" not in (path / "models/library_book.py").read_text(encoding="utf-8")
+    assert not (path / "security/library_book_security.xml").exists()
+
+
+def test_cli_company(tmp_path):
+    assert cli.main(["new", "library_demo", "--no-input", "-o", str(tmp_path), "--company"]) == 0
+    assert (tmp_path / "library_demo/security/library_demo_security.xml").exists()
+
+
 @pytest.mark.parametrize("text, label", [
     ("tag_ids:many2many:res.partner.category", "Tags"),
     ("child_ids:one2many:library.book:parent_id", "Children"),

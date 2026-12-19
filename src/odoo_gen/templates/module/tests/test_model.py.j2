@@ -1,4 +1,7 @@
 from odoo.tests import TransactionCase, tagged
+{%- if spec.company %}
+from odoo.tests.common import new_test_user
+{%- endif %}
 
 
 @tagged("post_install", "-at_install")
@@ -29,4 +32,17 @@ class Test{{ spec.model_class }}(TransactionCase):
         self.env.cr.precommit.run()
         record.invalidate_recordset(["message_ids"])
         self.assertEqual(len(record.message_ids), count + 1)
+{%- endif %}
+{%- if spec.company %}
+
+    def test_company_rule(self):
+        record = self.env["{{ spec.model }}"].create({"name": "Test"})
+        self.assertEqual(record.company_id, self.env.company)
+        other_company = self.env["res.company"].create({"name": "Other company"})
+        user = new_test_user(
+            self.env, login="other_company_user",
+            company_id=other_company.id, company_ids=[(6, 0, [other_company.id])],
+        )
+        self.env.invalidate_all()
+        self.assertNotIn(record, self.env["{{ spec.model }}"].with_user(user).search([]))
 {%- endif %}

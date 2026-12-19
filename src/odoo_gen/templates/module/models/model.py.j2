@@ -7,9 +7,15 @@ class {{ spec.model_class }}(models.Model):
 {%- if spec.chatter %}
     _inherit = ["mail.thread", "mail.activity.mixin"]
 {%- endif %}
+{%- if spec.company %}
+    _check_company_auto = True
+{%- endif %}
 {%- set tracking = ", tracking=True" if spec.chatter else "" %}
 
     name = fields.Char(required=True{{ tracking }})
+{%- if spec.company %}
+    company_id = fields.Many2one("res.company", required=True, default=lambda self: self.env.company)
+{%- endif %}
 {%- for field in spec.fields %}
 {%- if spec.is_self_relation(field) %}
 {%- set column1, column2 = spec.relation_columns(field) %}

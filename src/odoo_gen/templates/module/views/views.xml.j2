@@ -9,6 +9,9 @@
 {%- for field in spec.fields if field.type not in ("text", "html", "one2many") %}
                 <field name="{{ field.name }}"{% if field.type == "many2many" %} widget="many2many_tags"{% endif %}/>
 {%- endfor %}
+{%- if spec.company %}
+                <field name="company_id" groups="base.group_multi_company"/>
+{%- endif %}
             </{{ spec.list_tag }}>
         </field>
     </record>
@@ -24,6 +27,9 @@
 {%- for field in spec.fields %}
                         <field name="{{ field.name }}"{% if field.type == "many2many" %} widget="many2many_tags"{% endif %}/>
 {%- endfor %}
+{%- if spec.company %}
+                        <field name="company_id" groups="base.group_multi_company"/>
+{%- endif %}
                     </group>
                 </sheet>
 {%- if spec.chatter and spec.odoo_major >= 18 %}

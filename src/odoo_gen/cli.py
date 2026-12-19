@@ -65,7 +65,7 @@ def build_spec(args, interactive):
     if "." not in defaults["model"]:
         defaults["model"] = f"{name}.{defaults['model']}"
     return ModuleSpec(name, defaults["title"], defaults["author"], defaults["model"], fields,
-                      defaults["odoo_version"], chatter=args.chatter)
+                      defaults["odoo_version"], chatter=args.chatter, company=args.company)
 
 
 def make_parser():
@@ -84,6 +84,8 @@ def make_parser():
                      help=f"extra field (repeatable); types: {', '.join(FIELD_TYPES)}")
     new.add_argument("--chatter", action="store_true",
                      help="add the chatter (messages, followers, activities); depends on mail")
+    new.add_argument("--company", action="store_true",
+                     help="add a company_id field and a multi-company record rule")
     new.add_argument("-o", "--output", default=".", help="parent directory (default: current)")
     new.add_argument("--no-input", action="store_true", help="never ask questions, use defaults")
     return parser
