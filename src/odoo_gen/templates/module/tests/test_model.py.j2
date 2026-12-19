@@ -58,3 +58,11 @@ class Test{{ spec.model_class }}(TransactionCase):
         record.action_unarchive()
         self.assertIn(record, model.search([("name", "=", "Test")]))
 {%- endif %}
+{%- if spec.sequence %}
+
+    def test_reference_numbering(self):
+        first, second = self.env["{{ spec.model }}"].create([{"name": "First"}, {"name": "Second"}])
+        self.assertTrue(first.reference.startswith("{{ spec.sequence_prefix }}"))
+        self.assertNotEqual(first.reference, second.reference)
+        self.assertNotEqual(first.copy().reference, first.reference)
+{%- endif %}

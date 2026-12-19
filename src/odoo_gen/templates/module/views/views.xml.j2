@@ -5,6 +5,9 @@
         <field name="model">{{ spec.model }}</field>
         <field name="arch" type="xml">
             <{{ spec.list_tag }}>
+{%- if spec.sequence %}
+                <field name="reference"/>
+{%- endif %}
                 <field name="name"/>
 {%- for field in spec.fields if field.type not in ("text", "html", "one2many") %}
                 <field name="{{ field.name }}"{% if field.type == "many2many" %} widget="many2many_tags"{% endif %}/>
@@ -25,6 +28,11 @@
 {%- if spec.archive %}
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                     <field name="active" invisible="1"/>
+{%- endif %}
+{%- if spec.sequence %}
+                    <div class="oe_title">
+                        <h1><field name="reference"/></h1>
+                    </div>
 {%- endif %}
                     <group>
                         <field name="name"/>
@@ -55,6 +63,9 @@
         <field name="arch" type="xml">
             <search>
                 <field name="name"/>
+{%- if spec.sequence %}
+                <field name="reference"/>
+{%- endif %}
 {%- for field in spec.fields if field.type in ("char", "text", "many2one", "many2many", "selection") %}
                 <field name="{{ field.name }}"/>
 {%- endfor %}

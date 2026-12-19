@@ -66,7 +66,7 @@ def build_spec(args, interactive):
         defaults["model"] = f"{name}.{defaults['model']}"
     return ModuleSpec(name, defaults["title"], defaults["author"], defaults["model"], fields,
                       defaults["odoo_version"], chatter=args.chatter, company=args.company,
-                      archive=args.archive)
+                      archive=args.archive, sequence=args.sequence)
 
 
 def make_parser():
@@ -89,6 +89,8 @@ def make_parser():
                      help="add a company_id field and a multi-company record rule")
     new.add_argument("--archive", action="store_true",
                      help="add an active field (archive/unarchive, Archived filter and ribbon)")
+    new.add_argument("--sequence", action="store_true",
+                     help="add a reference field numbered by an ir.sequence at creation")
     new.add_argument("-o", "--output", default=".", help="parent directory (default: current)")
     new.add_argument("--no-input", action="store_true", help="never ask questions, use defaults")
     return parser

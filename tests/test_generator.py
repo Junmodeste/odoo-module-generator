@@ -425,6 +425,54 @@ def test_cli_archive(tmp_path):
     assert "active = fields.Boolean" in (tmp_path / "library_demo/models/library_demo.py").read_text(encoding="utf-8")
 
 
+def test_sequence(tmp_path, spec):
+    spec.sequence = True
+    path = generate(spec, tmp_path)
+    manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+    assert manifest["data"] == [
+        "security/ir.model.access.csv", "data/library_book_sequence.xml", "views/library_book_views.xml",
+    ]
+    root = ET.parse(path / "data/library_book_sequence.xml").getroot()
+    assert root.get("noupdate") == "1"
+    seq = {f.get("name"): f.text for f in root.find("record[@model='ir.sequence']").iter("field")}
+    assert seq["code"] == "library.book" and seq["prefix"] == "BOOK/" and seq["padding"] == "5"
+    model_src = (path / "models/library_book.py").read_text(encoding="utf-8")
+    compile(model_src, "model.py", "exec")
+    assert model_src.startswith("from odoo import api, fields, models")
+    assert 'reference = fields.Char(required=True, readonly=True, copy=False, default="New")' in model_src
+    assert "@api.model_create_multi" in model_src and 'next_by_code("library.book")' in model_src
+    views = ET.parse(path / "views/library_book_views.xml").getroot()
+    assert views.find(".//list/field").get("name") == "reference"
+    assert views.find(".//form//h1/field").get("name") == "reference"
+    assert views.find(".//search/field[@name='reference']") is not None
+    test_src = (path / "tests/test_library_book.py").read_text(encoding="utf-8")
+    compile(test_src, "test.py", "exec")
+    assert 'startswith("BOOK/")' in test_src
+
+
+@pytest.mark.parametrize("model, prefix", [("library.book", "BOOK/"), ("library.book_loan", "BL/"), ("x.ab", "AB/")])
+def test_sequence_prefix(model, prefix):
+    assert ModuleSpec("m", "M", "A", model).sequence_prefix == prefix
+
+
+def test_no_sequence_by_default(tmp_path, spec):
+    path = generate(spec, tmp_path)
+    assert not (path / "data").exists()
+    assert (path / "models/library_book.py").read_text(encoding="utf-8").startswith("from odoo import fields, models")
+
+
+def test_sequence_field_conflict(tmp_path, spec):
+    spec.sequence = True
+    spec.fields.append(parse_field("reference:char"))
+    with pytest.raises(GeneratorError, match="--sequence"):
+        generate(spec, tmp_path)
+
+
+def test_cli_sequence(tmp_path):
+    assert cli.main(["new", "library_demo", "--no-input", "-o", str(tmp_path), "--sequence"]) == 0
+    assert (tmp_path / "library_demo/data/library_demo_sequence.xml").exists()
+
+
 @pytest.mark.parametrize("text, label", [
     ("tag_ids:many2many:res.partner.category", "Tags"),
     ("child_ids:one2many:library.book:parent_id", "Children"),

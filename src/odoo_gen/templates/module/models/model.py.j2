@@ -1,4 +1,4 @@
-from odoo import fields, models
+from odoo import {% if spec.sequence %}api, {% endif %}fields, models
 
 
 class {{ spec.model_class }}(models.Model):
@@ -12,6 +12,9 @@ class {{ spec.model_class }}(models.Model):
 {%- endif %}
 {%- set tracking = ", tracking=True" if spec.chatter else "" %}
 
+{%- if spec.sequence %}
+    reference = fields.Char(required=True, readonly=True, copy=False, default="New")
+{%- endif %}
     name = fields.Char(required=True{{ tracking }})
 {%- if spec.archive %}
     active = fields.Boolean(default=True)
@@ -44,3 +47,12 @@ class {{ spec.model_class }}(models.Model):
     {{ field.name }} = fields.{{ field.odoo_class }}(string={{ field.label | pyrepr }}{{ tracking if field.trackable else "" }})
 {%- endif %}
 {%- endfor %}
+{%- if spec.sequence %}
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get("reference", "New") == "New":
+                vals["reference"] = self.env["ir.sequence"].next_by_code("{{ spec.model }}") or "New"
+        return super().create(vals_list)
+{%- endif %}
