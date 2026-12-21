@@ -280,7 +280,7 @@ def test_cli_error_exit_code(tmp_path, capsys):
 
 def test_cli_interactive(tmp_path, monkeypatch):
     answers = iter(["Ma Bibliothèque", "Koffi", "library.book", "17.0", "pages:integer", "oops", "price:float", "",
-                    "", "", "", ""])
+                    "", "", "", "", ""])
     monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     assert cli.main(["new", "library_demo", "-o", str(tmp_path)]) == 0
@@ -509,6 +509,48 @@ def test_cli_sequence(tmp_path):
     assert (tmp_path / "library_demo/data/library_demo_sequence.xml").exists()
 
 
+@pytest.mark.parametrize("version, template", [("17.0", "kanban-box"), ("18.0", "card"), ("19.0", "card"), ("20.0", "card")])
+def test_kanban(tmp_path, spec, version, template):
+    spec.odoo_version, spec.kanban, spec.sequence = version, True, True
+    spec.fields = [
+        parse_field("summary:text"), parse_field("partner_id:many2one:res.partner"),
+        parse_field("tag_ids:many2many:res.partner.category"), parse_field("state:selection:draft,done"),
+        parse_field("due_on:date"), parse_field("pages:integer"),
+    ]
+    path = generate(spec, tmp_path)
+    root = ET.parse(path / "views/library_book_views.xml").getroot()
+    kanban = root.find("record[@id='library_book_view_kanban']/field[@name='arch']/kanban")
+    assert kanban.get("default_group_by") == "state"
+    card = kanban.find(f"templates/t[@t-name='{template}']")
+    names = [f.get("name") for f in card.iter("field")]
+    # Nom, référence, puis trois champs courts au plus (ni texte long ni au-delà de trois).
+    assert names == ["name", "reference", "partner_id", "tag_ids", "state"]
+    assert card.find(".//field[@name='tag_ids']").get("widget") == "many2many_tags"
+    action = root.find("record[@id='library_book_action']/field[@name='view_mode']").text
+    assert action == f"kanban,{'tree' if version == '17.0' else 'list'},form"
+    test_src = (path / "tests/test_library_book.py").read_text(encoding="utf-8")
+    compile(test_src, "test.py", "exec")
+    assert f'assertIn("{template}"' in test_src
+
+
+def test_no_kanban_by_default(tmp_path, spec):
+    text = (generate(spec, tmp_path) / "views/library_book_views.xml").read_text(encoding="utf-8")
+    assert "kanban" not in text and "</record>\n\n    <record" in text and "\n\n\n" not in text
+
+
+def test_kanban_without_selection_has_no_group_by(tmp_path, spec):
+    spec.kanban = True
+    path = generate(spec, tmp_path)
+    kanban = ET.parse(path / "views/library_book_views.xml").getroot().find(".//kanban")
+    assert kanban.get("default_group_by") is None
+    assert "\n\n\n" not in (path / "views/library_book_views.xml").read_text(encoding="utf-8")
+
+
+def test_cli_kanban(tmp_path):
+    assert cli.main(["new", "library_demo", "--no-input", "-o", str(tmp_path), "--kanban"]) == 0
+    assert "_view_kanban" in (tmp_path / "library_demo/views/library_demo_views.xml").read_text(encoding="utf-8")
+
+
 def test_search_filters_and_group_by(tmp_path, spec):
     spec.fields = [
         parse_field("available:boolean"), parse_field("partner_id:many2one:res.partner"),
@@ -530,7 +572,7 @@ def test_no_search_filters_without_matching_fields(tmp_path, spec):
 
 def test_cli_interactive_options(tmp_path, monkeypatch):
     # --chatter passé en argument n'est pas redemandé ; « maybe » est redemandé.
-    answers = iter(["Lib", "Me", "library.book", "19.0", "", "y", "maybe", "n", "yes"])
+    answers = iter(["Lib", "Me", "library.book", "19.0", "", "y", "maybe", "n", "yes", ""])
     prompts = []
 
     def fake_input(prompt=""):

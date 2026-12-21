@@ -60,7 +60,41 @@
             </form>
         </field>
     </record>
-
+{% if spec.kanban %}
+    <record id="{{ spec.model_file }}_view_kanban" model="ir.ui.view">
+        <field name="name">{{ spec.model }}.kanban</field>
+        <field name="model">{{ spec.model }}</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile"{% if spec.kanban_group_by %} default_group_by="{{ spec.kanban_group_by }}"{% endif %}>
+                <templates>
+{%- if spec.odoo_major >= 18 %}
+                    <t t-name="card">
+                        <field name="name" class="fw-bold fs-5"/>
+{%- if spec.sequence %}
+                        <field name="reference" class="text-muted"/>
+{%- endif %}
+{%- for field in spec.kanban_fields %}
+                        <field name="{{ field.name }}"{% if field.type == "many2many" %} widget="many2many_tags"{% endif %}/>
+{%- endfor %}
+                    </t>
+{%- else %}
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_global_click">
+                            <strong class="fs-5"><field name="name"/></strong>
+{%- if spec.sequence %}
+                            <div class="text-muted"><field name="reference"/></div>
+{%- endif %}
+{%- for field in spec.kanban_fields %}
+                            <div><field name="{{ field.name }}"{% if field.type == "many2many" %} widget="many2many_tags"{% endif %}/></div>
+{%- endfor %}
+                        </div>
+                    </t>
+{%- endif %}
+                </templates>
+            </kanban>
+        </field>
+    </record>
+{% endif %}
     <record id="{{ spec.model_file }}_view_search" model="ir.ui.view">
         <field name="name">{{ spec.model }}.search</field>
         <field name="model">{{ spec.model }}</field>
@@ -99,7 +133,7 @@
     <record id="{{ spec.model_file }}_action" model="ir.actions.act_window">
         <field name="name">{{ spec.title | e }}</field>
         <field name="res_model">{{ spec.model }}</field>
-        <field name="view_mode">{{ spec.list_tag }},form</field>
+        <field name="view_mode">{{ spec.view_mode }}</field>
     </record>
 
     <menuitem id="{{ spec.technical_name }}_menu_root" name="{{ spec.title | e }}" action="{{ spec.model_file }}_action"/>

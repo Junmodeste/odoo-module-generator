@@ -73,6 +73,15 @@ class Test{{ spec.model_class }}(TransactionCase):
         record.action_unarchive()
         self.assertIn(record, model.search([("name", "=", "Test")]))
 {%- endif %}
+{%- if spec.kanban %}
+
+    def test_kanban_view(self):
+        self.env["{{ spec.model }}"].create({"name": "Test"})
+        views = self.env["{{ spec.model }}"].get_views([(False, "kanban")])
+        self.assertIn("{{ 'card' if spec.odoo_major >= 18 else 'kanban-box' }}", views["views"]["kanban"]["arch"])
+        action = self.env.ref("{{ spec.technical_name }}.{{ spec.model_file }}_action")
+        self.assertTrue(action.view_mode.startswith("kanban,"))
+{%- endif %}
 {%- if spec.sequence %}
 
     def test_reference_numbering(self):

@@ -123,6 +123,7 @@ class ModuleSpec:
     company: bool = False  # champ company_id + règle multi-société
     archive: bool = False  # champ active : archivage, filtre « Archived » et ruban
     sequence: bool = False  # champ reference numéroté par ir.sequence à la création
+    kanban: bool = False  # vue kanban (cartes), première vue de l'action
 
     @property
     def depends(self):
@@ -161,6 +162,20 @@ class ModuleSpec:
         # library.book -> BOOK/ ; library.book_loan -> BL/
         words = self.model.split(".")[-1].split("_")
         return (words[0][:4] if len(words) == 1 else "".join(w[0] for w in words)).upper() + "/"
+
+    @property
+    def kanban_fields(self):
+        # Trois champs courts au plus sous le nom sur la carte (pas de texte long ni de one2many).
+        return [f for f in self.fields if f.type not in ("text", "html", "one2many", "boolean")][:3]
+
+    @property
+    def kanban_group_by(self):
+        # Colonnes par état si le modèle a un champ sélection (ex. state).
+        return next((f.name for f in self.fields if f.type == "selection"), "")
+
+    @property
+    def view_mode(self):
+        return f"kanban,{self.list_tag},form" if self.kanban else f"{self.list_tag},form"
 
     @property
     def list_tag(self):
