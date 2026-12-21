@@ -30,6 +30,8 @@ Add the chatter (messages, followers, activities)? [y/N]: y
 Add multi-company support (company_id + record rule)? [y/N]: n
 Add archiving (active field)? [y/N]: y
 Add an automatic reference (ir.sequence)? [y/N]: y
+Add a kanban view? [y/N]: y
+Add demo data (3 records)? [y/N]: y
 Module created in library_demo
 ```
 
@@ -45,6 +47,7 @@ library_demo/
 ├── security/ir.model.access.csv   # ir.access.csv en 20
 ├── security/library_book_security.xml  # avec --company, jusqu'en 19
 ├── data/library_book_sequence.xml      # avec --sequence
+├── demo/library_book_demo.xml          # avec --demo
 └── tests/test_library_book.py
 ```
 
@@ -57,9 +60,11 @@ Sans ces options, le module généré reste un modèle simple qui dépend de `ba
 | Option | Ce qu'elle ajoute |
 |---|---|
 | `--chatter` | `mail.thread` + `mail.activity.mixin`, dépendance `mail`, suivi (`tracking=True`) du nom et des champs simples, chatter sous le formulaire (`<chatter/>` en 18+, `div.oe_chatter` en 17) |
-| `--company` | `company_id` (société courante par défaut), `_check_company_auto`, règle multi-société (`ir.rule` en 17-19, ligne sans groupe de `ir.access.csv` en 20) |
+| `--company` | `company_id` (société courante par défaut), `_check_company_auto`, règle multi-société (`ir.rule` en 17-19, ligne sans groupe de `ir.access.csv` en 20), `check_company=True` sur les `many2one`/`many2many` vers le modèle généré (lien vers une autre société refusé) |
 | `--archive` | champ `active`, actions Archiver/Désarchiver, ruban « Archived » et filtre « Archived » |
 | `--sequence` | champ `reference` en lecture seule rempli par une `ir.sequence` à la création (préfixe tiré du modèle : `library.book` → `BOOK/00001`) |
+| `--kanban` | vue kanban en première vue de l'action : nom, référence et trois champs courts par carte, colonnes par le premier champ `selection` (gabarit `kanban-box` en 17, `card` en 18+) |
+| `--demo` | trois enregistrements de démonstration (`demo/`), clés de sélection alternées ; chargés par défaut en 17/18, avec `--with-demo` à partir de 19 |
 
 ### Prérequis
 
@@ -72,7 +77,7 @@ Sans ces options, le module généré reste un modèle simple qui dépend de `ba
 2. `pip install .`
 3. `odoo-gen new mon_module` (ou `odoo-gen new mon_module --no-input --model x.y --field note:text`)
 
-Options : `--title`, `--author`, `--model`, `--odoo-version 17.0|18.0|19.0|20.0` (défaut 19.0), `--field nom:type` (répétable), `--chatter`, `--company`, `--archive`, `--sequence` (voir ci-dessus), `-o/--output`, `--no-input`. Types : `char`, `text`, `html`, `integer`, `float`, `boolean`, `date`, `datetime`, `many2one:<modèle>` (ex. `partner_id:many2one:res.partner`), `many2many:<modèle>` (ex. `tag_ids:many2many:res.partner.category`, affiché en étiquettes ; pour plusieurs `many2many` vers le même comodèle, donnez à chacun sa table de relation : `genre_ids:many2many:res.partner.category:library_book_genre_rel` ; vers le modèle lui-même, ex. `related_book_ids:many2many:library.book`, la table `library_book_related_book_rel` et ses colonnes `library_book_id`/`related_book_id` sont nommées pour vous), `one2many:<modèle>:<inverse>` (ex. `parent_id:many2one:library.book` puis `child_ids:one2many:library.book:parent_id` pour une hiérarchie ; le générateur ne crée qu'un modèle, donc le comodèle doit être le modèle généré et l'inverse un `many2one` vers lui déclaré dans la même commande ; affiché dans le formulaire seulement), `selection:<clé>,<clé>` (ex. `state:selection:draft,done`, libellés déduits des clés). Le champ `name` est toujours créé. Le manifeste dépend de `base` seul (`mail` avec `--chatter`) : pour un `many2one` ou un `many2many` vers un modèle d'un autre module (ex. `product.product`), ajoutez ce module (`product`) dans `depends`.
+Options : `--title`, `--author`, `--model`, `--odoo-version 17.0|18.0|19.0|20.0` (défaut 19.0), `--field nom:type` (répétable), `--chatter`, `--company`, `--archive`, `--sequence`, `--kanban`, `--demo` (voir ci-dessus), `-o/--output`, `--no-input`. Types : `char`, `text`, `html`, `integer`, `float`, `boolean`, `date`, `datetime`, `many2one:<modèle>` (ex. `partner_id:many2one:res.partner`), `many2many:<modèle>` (ex. `tag_ids:many2many:res.partner.category`, affiché en étiquettes ; pour plusieurs `many2many` vers le même comodèle, donnez à chacun sa table de relation : `genre_ids:many2many:res.partner.category:library_book_genre_rel` ; vers le modèle lui-même, ex. `related_book_ids:many2many:library.book`, la table `library_book_related_book_rel` et ses colonnes `library_book_id`/`related_book_id` sont nommées pour vous), `one2many:<modèle>:<inverse>` (ex. `parent_id:many2one:library.book` puis `child_ids:one2many:library.book:parent_id` pour une hiérarchie ; le générateur ne crée qu'un modèle, donc le comodèle doit être le modèle généré et l'inverse un `many2one` vers lui déclaré dans la même commande ; affiché dans le formulaire seulement), `selection:<clé>,<clé>` (ex. `state:selection:draft,done`, libellés déduits des clés). Le champ `name` est toujours créé. Le manifeste dépend de `base` seul (`mail` avec `--chatter`) : pour un `many2one` ou un `many2many` vers un modèle d'un autre module (ex. `product.product`), ajoutez ce module (`product`) dans `depends`.
 
 Tests de l'outil : `pip install .[test]` puis `pytest`.
 
@@ -102,9 +107,11 @@ Without these options the generated module stays a plain model depending on `bas
 | Option | What it adds |
 |---|---|
 | `--chatter` | `mail.thread` + `mail.activity.mixin`, `mail` dependency, tracking (`tracking=True`) of the name and simple fields, chatter below the form (`<chatter/>` in 18+, `div.oe_chatter` in 17) |
-| `--company` | `company_id` (current company by default), `_check_company_auto`, multi-company rule (`ir.rule` in 17-19, group-less `ir.access.csv` row in 20) |
+| `--company` | `company_id` (current company by default), `_check_company_auto`, multi-company rule (`ir.rule` in 17-19, group-less `ir.access.csv` row in 20), `check_company=True` on `many2one`/`many2many` fields to the generated model (links to another company are refused) |
 | `--archive` | `active` field, Archive/Unarchive actions, "Archived" ribbon and filter |
 | `--sequence` | read-only `reference` field filled by an `ir.sequence` at creation (prefix taken from the model: `library.book` → `BOOK/00001`) |
+| `--kanban` | kanban view as the action's first view: name, reference and three short fields per card, columns by the first `selection` field (`kanban-box` template in 17, `card` in 18+) |
+| `--demo` | three demo records (`demo/`), alternating selection keys; loaded by default in 17/18, with `--with-demo` from 19 |
 
 ### Requirements
 
@@ -117,7 +124,7 @@ Without these options the generated module stays a plain model depending on `bas
 2. `pip install .`
 3. `odoo-gen new my_module` (or `odoo-gen new my_module --no-input --model x.y --field note:text`)
 
-Options: `--title`, `--author`, `--model`, `--odoo-version 17.0|18.0|19.0|20.0` (default 19.0), `--field name:type` (repeatable), `--chatter`, `--company`, `--archive`, `--sequence` (see above), `-o/--output`, `--no-input`. Types: `char`, `text`, `html`, `integer`, `float`, `boolean`, `date`, `datetime`, `many2one:<model>` (e.g. `partner_id:many2one:res.partner`), `many2many:<model>` (e.g. `tag_ids:many2many:res.partner.category`, shown as tags; for several `many2many` to the same comodel, give each one its own relation table: `genre_ids:many2many:res.partner.category:library_book_genre_rel`; to the model itself, e.g. `related_book_ids:many2many:library.book`, the `library_book_related_book_rel` table and its `library_book_id`/`related_book_id` columns are named for you), `one2many:<model>:<inverse>` (e.g. `parent_id:many2one:library.book` then `child_ids:one2many:library.book:parent_id` for a hierarchy; the generator creates a single model, so the comodel must be the generated model and the inverse a `many2one` to it declared in the same command; shown in the form only), `selection:<key>,<key>` (e.g. `state:selection:draft,done`, labels derived from keys). A `name` field is always created. The manifest only depends on `base` (`mail` with `--chatter`): for a `many2one` or `many2many` to a model from another module (e.g. `product.product`), add that module (`product`) to `depends`.
+Options: `--title`, `--author`, `--model`, `--odoo-version 17.0|18.0|19.0|20.0` (default 19.0), `--field name:type` (repeatable), `--chatter`, `--company`, `--archive`, `--sequence`, `--kanban`, `--demo` (see above), `-o/--output`, `--no-input`. Types: `char`, `text`, `html`, `integer`, `float`, `boolean`, `date`, `datetime`, `many2one:<model>` (e.g. `partner_id:many2one:res.partner`), `many2many:<model>` (e.g. `tag_ids:many2many:res.partner.category`, shown as tags; for several `many2many` to the same comodel, give each one its own relation table: `genre_ids:many2many:res.partner.category:library_book_genre_rel`; to the model itself, e.g. `related_book_ids:many2many:library.book`, the `library_book_related_book_rel` table and its `library_book_id`/`related_book_id` columns are named for you), `one2many:<model>:<inverse>` (e.g. `parent_id:many2one:library.book` then `child_ids:one2many:library.book:parent_id` for a hierarchy; the generator creates a single model, so the comodel must be the generated model and the inverse a `many2one` to it declared in the same command; shown in the form only), `selection:<key>,<key>` (e.g. `state:selection:draft,done`, labels derived from keys). A `name` field is always created. The manifest only depends on `base` (`mail` with `--chatter`): for a `many2one` or `many2many` to a model from another module (e.g. `product.product`), add that module (`product`) to `depends`.
 
 Tool tests: `pip install .[test]` then `pytest`.
 
