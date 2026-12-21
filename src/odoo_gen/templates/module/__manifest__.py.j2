@@ -11,6 +11,13 @@
         "{{ data_file }}",
 {%- endfor %}
     ],
+{%- if spec.demo_files %}
+    "demo": [
+{%- for demo_file in spec.demo_files %}
+        "{{ demo_file }}",
+{%- endfor %}
+    ],
+{%- endif %}
     "installable": True,
     "application": True,
 }

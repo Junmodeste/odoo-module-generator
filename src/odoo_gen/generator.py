@@ -53,6 +53,8 @@ FILES = {
 # Règle multi-société en XML jusqu'à Odoo 19 (en 20 elle devient une ligne de ir.access.csv).
 COMPANY_RULE_FILE = ("security/security.xml.j2", "security/{model_file}_security.xml")
 SEQUENCE_FILE = ("data/sequence.xml.j2", "data/{model_file}_sequence.xml")
+# Données de démonstration : chargées par défaut en 17 et 18, avec --with-demo à partir de 19.
+DEMO_FILE = ("demo/demo.xml.j2", "demo/{model_file}_demo.xml")
 
 
 class GeneratorError(ValueError):
@@ -124,6 +126,7 @@ class ModuleSpec:
     archive: bool = False  # champ active : archivage, filtre « Archived » et ruban
     sequence: bool = False  # champ reference numéroté par ir.sequence à la création
     kanban: bool = False  # vue kanban (cartes), première vue de l'action
+    demo: bool = False  # trois enregistrements de démonstration
 
     @property
     def depends(self):
@@ -145,7 +148,13 @@ class ModuleSpec:
             files[COMPANY_RULE_FILE[0]] = COMPANY_RULE_FILE[1]
         if self.sequence:
             files[SEQUENCE_FILE[0]] = SEQUENCE_FILE[1]
+        if self.demo:
+            files[DEMO_FILE[0]] = DEMO_FILE[1]
         return files
+
+    @property
+    def demo_files(self):
+        return [DEMO_FILE[1].format(model_file=self.model_file)] if self.demo else []
 
     @property
     def data_files(self):

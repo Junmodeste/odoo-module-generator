@@ -82,6 +82,17 @@ class Test{{ spec.model_class }}(TransactionCase):
         action = self.env.ref("{{ spec.technical_name }}.{{ spec.model_file }}_action")
         self.assertTrue(action.view_mode.startswith("kanban,"))
 {%- endif %}
+{%- if spec.demo %}
+
+    def test_demo_data(self):
+        # Démo chargée par défaut en 17/18, avec --with-demo à partir de 19.
+        if not self.env.ref("base.module_{{ spec.technical_name }}").demo:
+            self.skipTest("demo data not loaded")
+        records = self.env["{{ spec.model }}"].browse(
+            [self.env.ref("{{ spec.technical_name }}.{{ spec.model_file }}_demo_%d" % i).id for i in (1, 2, 3)]
+        )
+        self.assertEqual(len(records.exists()), 3)
+{%- endif %}
 {%- if spec.sequence %}
 
     def test_reference_numbering(self):

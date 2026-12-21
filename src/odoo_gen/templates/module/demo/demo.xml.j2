@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+{%- for i in range(1, 4) %}
+    <record id="{{ spec.model_file }}_demo_{{ i }}" model="{{ spec.model }}">
+        <field name="name">{{ spec.model_description | e }} {{ i }}</field>
+{%- for field in spec.fields if field.type == "selection" %}
+        <field name="{{ field.name }}">{{ field.selection[(i - 1) % (field.selection | length)] }}</field>
+{%- endfor %}
+    </record>
+{%- endfor %}
+</odoo>

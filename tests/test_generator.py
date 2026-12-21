@@ -280,7 +280,7 @@ def test_cli_error_exit_code(tmp_path, capsys):
 
 def test_cli_interactive(tmp_path, monkeypatch):
     answers = iter(["Ma Bibliothèque", "Koffi", "library.book", "17.0", "pages:integer", "oops", "price:float", "",
-                    "", "", "", "", ""])
+                    "", "", "", "", "", ""])
     monkeypatch.setattr("builtins.input", lambda prompt="": next(answers))
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     assert cli.main(["new", "library_demo", "-o", str(tmp_path)]) == 0
@@ -551,6 +551,35 @@ def test_cli_kanban(tmp_path):
     assert "_view_kanban" in (tmp_path / "library_demo/views/library_demo_views.xml").read_text(encoding="utf-8")
 
 
+def test_demo(tmp_path, spec):
+    spec.demo = True
+    spec.fields.append(parse_field("state:selection:draft,done"))
+    path = generate(spec, tmp_path)
+    manifest = ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+    assert manifest["demo"] == ["demo/library_book_demo.xml"]
+    assert "demo/library_book_demo.xml" not in manifest["data"]
+    records = ET.parse(path / "demo/library_book_demo.xml").getroot().findall("record")
+    assert [r.get("id") for r in records] == ["library_book_demo_1", "library_book_demo_2", "library_book_demo_3"]
+    assert all(r.get("model") == "library.book" for r in records)
+    assert [r.find("field[@name='name']").text for r in records] == ["Book 1", "Book 2", "Book 3"]
+    # Les clés de sélection tournent : la vue kanban groupée a plusieurs colonnes.
+    assert [r.find("field[@name='state']").text for r in records] == ["draft", "done", "draft"]
+    test_src = (path / "tests/test_library_book.py").read_text(encoding="utf-8")
+    compile(test_src, "test.py", "exec")
+    assert 'self.env.ref("base.module_library_demo").demo' in test_src
+
+
+def test_no_demo_by_default(tmp_path, spec):
+    path = generate(spec, tmp_path)
+    assert not (path / "demo").exists()
+    assert "demo" not in ast.literal_eval((path / "__manifest__.py").read_text(encoding="utf-8"))
+
+
+def test_cli_demo(tmp_path):
+    assert cli.main(["new", "library_demo", "--no-input", "-o", str(tmp_path), "--demo"]) == 0
+    assert (tmp_path / "library_demo/demo/library_demo_demo.xml").exists()
+
+
 def test_search_filters_and_group_by(tmp_path, spec):
     spec.fields = [
         parse_field("available:boolean"), parse_field("partner_id:many2one:res.partner"),
@@ -572,7 +601,7 @@ def test_no_search_filters_without_matching_fields(tmp_path, spec):
 
 def test_cli_interactive_options(tmp_path, monkeypatch):
     # --chatter passé en argument n'est pas redemandé ; « maybe » est redemandé.
-    answers = iter(["Lib", "Me", "library.book", "19.0", "", "y", "maybe", "n", "yes", ""])
+    answers = iter(["Lib", "Me", "library.book", "19.0", "", "y", "maybe", "n", "yes", "", "y"])
     prompts = []
 
     def fake_input(prompt=""):
@@ -585,6 +614,7 @@ def test_cli_interactive_options(tmp_path, monkeypatch):
     assert not any("chatter" in p for p in prompts)
     model = (tmp_path / "library_demo/models/library_book.py").read_text(encoding="utf-8")
     assert "mail.thread" in model and "company_id" in model and "active =" not in model and "reference =" in model
+    assert (tmp_path / "library_demo/demo/library_book_demo.xml").exists()
     assert next(answers, None) is None
 
 

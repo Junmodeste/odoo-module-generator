@@ -47,10 +47,13 @@ jobs:
           odoo-gen new library_options --no-input -o addons --model library.loan
           --field due_on:date --field partner_id:many2one:res.partner --field note:text
           --field state:selection:draft,done --field parent_id:many2one:library.loan
-          --chatter --company --archive --sequence --kanban
+          --chatter --company --archive --sequence --kanban --demo
           --odoo-version ${{ matrix.odoo-version }}.0
       - name: Install and test on odoo:${{ matrix.odoo-version }} + postgres:16
         run: |
+          # Demo data is loaded by default up to Odoo 18, and only with --with-demo from 19.
+          DEMO=""
+          if [ ${{ matrix.odoo-version }} -ge 19 ]; then DEMO=--with-demo; fi
           docker network create odoo
           docker run -d --name db --network odoo \
             -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres postgres:16
@@ -58,5 +61,7 @@ jobs:
           # The image entrypoint reads the database settings from HOST/USER/PASSWORD.
           docker run --rm --network odoo -e HOST=db -e USER=odoo -e PASSWORD=odoo \
             -v "$PWD/addons:/mnt/extra-addons:ro" odoo:${{ matrix.odoo-version }} \
-            odoo -d test -i library_demo,library_options --test-enable --test-tags=/library_demo,/library_options --stop-after-init 2>&1 | tee odoo.log
+            odoo -d test -i library_demo,library_options $DEMO --test-enable --test-tags=/library_demo,/library_options --stop-after-init 2>&1 | tee odoo.log
           grep -E "0 failed, 0 error\(s\) of [1-9][0-9]* tests" odoo.log
+          # The demo test skips itself without demo data: make sure it really ran.
+          if grep -q "demo data not loaded" odoo.log; then exit 1; fi

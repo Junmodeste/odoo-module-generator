@@ -4,7 +4,7 @@
     odoo-gen new library_demo --no-input \\
         --title "Library" --author "Me" --model library.book \\
         --field pages:integer --field price:float --odoo-version 17.0
-    odoo-gen new library_demo --no-input --chatter --company --archive --sequence --kanban
+    odoo-gen new library_demo --no-input --chatter --company --archive --sequence --kanban --demo
 """
 import argparse
 import sys
@@ -43,6 +43,7 @@ OPTIONS = (
     ("archive", "Add archiving (active field)?"),
     ("sequence", "Add an automatic reference (ir.sequence)?"),
     ("kanban", "Add a kanban view?"),
+    ("demo", "Add demo data (3 records)?"),
 )
 
 
@@ -119,6 +120,8 @@ def make_parser():
                      help="add a reference field numbered by an ir.sequence at creation")
     new.add_argument("--kanban", action="store_true",
                      help="add a kanban view (cards), first view of the action")
+    new.add_argument("--demo", action="store_true",
+                     help="add 3 demo records (loaded with --with-demo from Odoo 19)")
     new.add_argument("-o", "--output", default=".", help="parent directory (default: current)")
     new.add_argument("--no-input", action="store_true", help="never ask questions, use defaults")
     return parser
