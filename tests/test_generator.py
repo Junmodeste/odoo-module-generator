@@ -371,6 +371,41 @@ def test_company_rule_odoo_20(tmp_path, spec):
     assert manifest["data"] == ["security/ir.access.csv", "views/library_book_views.xml"]
 
 
+def test_check_company_on_relations_to_generated_model(tmp_path, spec):
+    spec.company = True
+    spec.fields = [
+        parse_field("parent_id:many2one:library.book"), parse_field("partner_id:many2one:res.partner"),
+        parse_field("related_book_ids:many2many:library.book"),
+    ]
+    path = generate(spec, tmp_path)
+    model_src = (path / "models/library_book.py").read_text(encoding="utf-8")
+    assert 'parent_id = fields.Many2one("library.book", string="Parent", check_company=True)' in model_src
+    # Comodèle externe : on ne sait pas s'il a un company_id, pas de check_company.
+    assert 'partner_id = fields.Many2one("res.partner", string="Partner")' in model_src
+    assert model_src.count("check_company=True") == 2
+    test_src = (path / "tests/test_library_book.py").read_text(encoding="utf-8")
+    compile(test_src, "test.py", "exec")
+    assert test_src.startswith("from odoo.exceptions import UserError\nfrom odoo.tests import")
+    assert test_src.count("def test_check_company(self):") == 1
+    assert '"parent_id": other.id' in test_src
+
+
+@pytest.mark.parametrize("version, hidden", [("17.0", 1), ("18.0", 0), ("20.0", 0)])
+def test_check_company_form_field_odoo_17(tmp_path, spec, version, hidden):
+    # En 17, le domaine de check_company lit company_id : il doit être dans le formulaire sans groupe.
+    spec.odoo_version, spec.company = version, True
+    spec.fields = [parse_field("parent_id:many2one:library.book")]
+    form = ET.parse(generate(spec, tmp_path) / "views/library_book_views.xml").getroot().find(".//form")
+    assert len(form.findall(".//field[@name='company_id'][@invisible='1']")) == hidden
+
+
+def test_no_check_company_without_company_option(tmp_path, spec):
+    spec.fields = [parse_field("parent_id:many2one:library.book")]
+    path = generate(spec, tmp_path)
+    assert "check_company" not in (path / "models/library_book.py").read_text(encoding="utf-8")
+    assert "UserError" not in (path / "tests/test_library_book.py").read_text(encoding="utf-8")
+
+
 def test_company_field_conflict(tmp_path, spec):
     spec.company = True
     spec.fields.append(parse_field("company_id:many2one:res.company"))

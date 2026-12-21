@@ -1,3 +1,6 @@
+{%- if spec.company_checked_fields -%}
+from odoo.exceptions import UserError
+{% endif -%}
 from odoo.tests import TransactionCase, tagged
 {%- if spec.company %}
 from odoo.tests.common import new_test_user
@@ -45,6 +48,18 @@ class Test{{ spec.model_class }}(TransactionCase):
         )
         self.env.invalidate_all()
         self.assertNotIn(record, self.env["{{ spec.model }}"].with_user(user).search([]))
+{%- for field in spec.company_checked_fields[:1] %}
+
+    def test_check_company(self):
+        # check_company : un enregistrement ne peut pas pointer vers un enregistrement d'une autre société.
+        model = self.env["{{ spec.model }}"]
+        other_company = self.env["res.company"].create({"name": "Other company"})
+        other = model.create({"name": "Other", "company_id": other_company.id})
+        same = model.create({"name": "Same"})
+        model.create({"name": "Linked", "{{ field.name }}": {% if field.type == "many2many" %}[(6, 0, [same.id])]{% else %}same.id{% endif %}})
+        with self.assertRaises(UserError):
+            model.create({"name": "Test", "{{ field.name }}": {% if field.type == "many2many" %}[(6, 0, [other.id])]{% else %}other.id{% endif %}})
+{%- endfor %}
 {%- endif %}
 {%- if spec.archive %}
 

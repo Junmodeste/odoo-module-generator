@@ -182,6 +182,14 @@ class ModuleSpec:
     def is_self_relation(self, fld):
         return fld.type == "many2many" and fld.comodel == self.model
 
+    def checks_company(self, fld):
+        # check_company seulement vers le modèle généré : lui seul a sûrement un company_id.
+        return self.company and fld.type in RELATIONAL_TYPES and fld.comodel == self.model
+
+    @property
+    def company_checked_fields(self):
+        return [f for f in self.fields if self.checks_company(f)]
+
     def relation_table(self, fld):
         # Même règle que l'ORM (17, 18, 19) : tables des deux modèles triées, suffixe _rel.
         if fld.relation:
